@@ -76,3 +76,7 @@ pnpm run dev
 `pnpm run typecheck` で型を、`pnpm test` でツールの許可判定のテストを実行します。`wrangler.jsonc` を変えたら `pnpm run types` で `worker-configuration.d.ts` を作り直してください。
 
 ローカルで Discord のログインまで試すには、Discord アプリケーションの Redirects に `http://localhost:8787/callback` も追加します。
+
+## ライセンス
+
+[MIT](LICENSE)
