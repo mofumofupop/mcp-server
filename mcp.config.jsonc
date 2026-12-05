@@ -1,0 +1,39 @@
+{
+  // discord-mcp で有効にする toolset。一覧は https://github.com/otnc/discord-mcp-cli/blob/main/docs/tools.md
+  "toolsets": ["default"],
+
+  // 公開するツール。ここにないツールは tools/list から消え、呼び出しも拒否する。
+  // toolset に新しいツールが増えても、ここに足すまでは公開されない。
+  // ban・kick・timeout・ロール変更・メッセージ削除のような、他のユーザーに影響する操作は入れない。
+  "allowedTools": [
+    // 読み取り
+    "discord_get_current_user",
+    "discord_get_user",
+    "discord_get_guild",
+    "discord_list_channels",
+    "discord_get_channel",
+    "discord_list_roles",
+    "discord_get_member",
+    "discord_list_members",
+    "discord_search_members",
+    "discord_list_active_threads",
+    "discord_list_archived_threads",
+    "discord_get_pins",
+    "discord_search_messages",
+    "discord_get_messages",
+    "discord_get_message",
+    "discord_get_reactions",
+
+    // 書き込み (bot として送信する)
+    "discord_send_message",
+    "discord_edit_message",
+    "discord_add_reaction",
+    "discord_remove_reaction",
+    "discord_create_thread",
+    "discord_join_thread"
+  ],
+
+  // ギルドへの参加確認の結果を保持する秒数。抜けたメンバーは遅くともこの秒数後に使えなくなる。
+  // KV の制約で 60 以上。
+  "membershipCacheTtlSeconds": 300
+}

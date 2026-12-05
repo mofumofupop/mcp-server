@@ -1,0 +1,6 @@
+minimumReleaseAgeExclude:
+  - "@djsk/discord-mcp"
+
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

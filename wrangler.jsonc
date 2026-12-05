@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mcp-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  // CIMD (URL を client_id にするクライアント) の取得に必要。
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  // mcp.config.jsonc を文字列として取り込む。
+  "rules": [{ "type": "Text", "globs": ["**/*.jsonc"], "fallthrough": true }],
+  "kv_namespaces": [
+    // workers-oauth-provider と参加確認のキャッシュが使う。
+    { "binding": "OAUTH_KV", "id": "c307fed9f9c04a01b1e001f4701b446b" }
+  ],
+  // DISCORD_GUILD_ID, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN は
+  // secret で設定する。ここにも mcp.config.jsonc にも書かない。
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  }
+}
