@@ -2,11 +2,13 @@ import { AuthPropsSchema } from './auth-props'
 import type { MembershipChecker } from './membership-checker'
 import {
   checkToolCall,
-  filterToolsListResponse,
+  type FixedArguments,
   type JsonRpcMessage,
   parseRequestBody,
+  rewriteToolsListResponse,
   transformJsonText,
   transformSseData,
+  withFixedArguments,
 } from './tool-policy'
 
 export type McpApiHandlerOptions = {
@@ -14,6 +16,8 @@ export type McpApiHandlerOptions = {
   discordMcp: { fetch: (request: Request) => Response | Promise<Response> }
   internalToken: string
   allowedTools: ReadonlySet<string>
+  /** AI に指定させず、サーバーが決める引数。対象ギルドの `guild_id` など。 */
+  fixedArguments: FixedArguments
   membership: MembershipChecker
 }
 
@@ -37,11 +41,13 @@ const rewriteResponse = async (response: Response, rewrite: (body: string) => st
 /**
  * OAuth で認証済みのリクエストを discord-mcp に中継する `apiHandler`。リクエストごとに
  * ギルドへの参加を確かめ、許可リストにないツールの呼び出しを拒否し、`tools/list` からも除く。
+ * `fixedArguments` は AI に見せずにサーバー側で埋める。
  */
 export const createMcpApiHandler = ({
   discordMcp,
   internalToken,
   allowedTools,
+  fixedArguments,
   membership,
 }: McpApiHandlerOptions) => ({
   fetch: async (request: Request, _env: Env, ctx: ExecutionContext) => {
@@ -70,10 +76,13 @@ export const createMcpApiHandler = ({
       return jsonRpcError(message.id, INVALID_PARAMS, `Tool ${toolCall.tool ?? '(unnamed)'} is not available`)
     }
 
-    const response = await discordMcp.fetch(new Request(request, { headers, body }))
+    const forwardedBody = JSON.stringify(withFixedArguments(message, fixedArguments))
+    const response = await discordMcp.fetch(new Request(request, { headers, body: forwardedBody }))
     if (message.method !== 'tools/list') return response
     const filterTools = (json: string) =>
-      transformJsonText(json, (value) => filterToolsListResponse(value, allowedTools))
+      transformJsonText(json, (value) =>
+        rewriteToolsListResponse(value, allowedTools, fixedArguments),
+      )
     const contentType = response.headers.get('content-type') ?? ''
     if (contentType.includes('text/event-stream')) {
       return rewriteResponse(response, (stream) => transformSseData(stream, filterTools))

@@ -32,6 +32,7 @@ const createWorker = (env: Env) => {
     discordMcp,
     internalToken,
     allowedTools: config.allowedTools,
+    fixedArguments: { guild_id: settings.DISCORD_GUILD_ID },
     membership: createMembershipChecker({
       kv: env.OAUTH_KV,
       botToken: settings.DISCORD_BOT_TOKEN,

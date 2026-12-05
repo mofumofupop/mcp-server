@@ -10,11 +10,32 @@ const JsonRpcMessageSchema = z.looseObject({
 
 export type JsonRpcMessage = z.infer<typeof JsonRpcMessageSchema>
 
-const ToolCallParamsSchema = z.looseObject({ name: z.string() })
+const ToolCallParamsSchema = z.looseObject({
+  name: z.string(),
+  arguments: z.record(z.string(), z.unknown()).optional(),
+})
+
+const ToolSchema = z.looseObject({
+  name: z.string(),
+  inputSchema: z
+    .looseObject({
+      properties: z.record(z.string(), z.unknown()).optional(),
+      required: z.array(z.string()).optional(),
+    })
+    .optional(),
+})
+
+type Tool = z.infer<typeof ToolSchema>
 
 const ToolsListResponseSchema = z.looseObject({
-  result: z.looseObject({ tools: z.array(z.looseObject({ name: z.string() })) }),
+  result: z.looseObject({ tools: z.array(ToolSchema) }),
 })
+
+/**
+ * サーバー側で値を決める引数。`tools/list` の入力スキーマから消し、`tools/call` で上書きする。
+ * discord-mcp のツールは未知の引数を捨てるので、その引数を持たないツールに渡しても害はない。
+ */
+export type FixedArguments = Readonly<Record<string, unknown>>
 
 export type ParsedRequestBody =
   | { kind: 'message'; message: JsonRpcMessage }
@@ -51,15 +72,51 @@ export const checkToolCall = (message: JsonRpcMessage, allowedTools: ReadonlySet
   return allowedTools.has(tool) ? { kind: 'allowed' as const, tool } : { kind: 'denied' as const, tool }
 }
 
-/** `tools/list` の応答から許可リストにないツールを除く。それ以外のメッセージはそのまま返す。 */
-export const filterToolsListResponse = (message: unknown, allowedTools: ReadonlySet<string>) => {
+/** `tools/call` の引数を `fixedArguments` で上書きする。それ以外のメッセージはそのまま返す。 */
+export const withFixedArguments = (message: JsonRpcMessage, fixedArguments: FixedArguments) => {
+  if (message.method !== 'tools/call') return message
+  const params = ToolCallParamsSchema.safeParse(message.params)
+  if (!params.success) return message
+  return {
+    ...message,
+    params: { ...params.data, arguments: { ...params.data.arguments, ...fixedArguments } },
+  }
+}
+
+const hideArguments = (tool: Tool, fixedArguments: FixedArguments): Tool => {
+  if (tool.inputSchema === undefined) return tool
+  const isFixed = (name: string) => Object.hasOwn(fixedArguments, name)
+  const { properties, required } = tool.inputSchema
+  return {
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      ...(properties && {
+        properties: Object.fromEntries(Object.entries(properties).filter(([name]) => !isFixed(name))),
+      }),
+      ...(required && { required: required.filter((name) => !isFixed(name)) }),
+    },
+  }
+}
+
+/**
+ * `tools/list` の応答から許可リストにないツールを除き、`fixedArguments` を入力スキーマから消す。
+ * それ以外のメッセージはそのまま返す。
+ */
+export const rewriteToolsListResponse = (
+  message: unknown,
+  allowedTools: ReadonlySet<string>,
+  fixedArguments: FixedArguments,
+) => {
   const response = ToolsListResponseSchema.safeParse(message)
   if (!response.success) return message
   return {
     ...response.data,
     result: {
       ...response.data.result,
-      tools: response.data.result.tools.filter((tool) => allowedTools.has(tool.name)),
+      tools: response.data.result.tools
+        .filter((tool) => allowedTools.has(tool.name))
+        .map((tool) => hideArguments(tool, fixedArguments)),
     },
   }
 }

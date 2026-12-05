@@ -8,7 +8,7 @@ MCP クライアントが接続すると、この Worker の同意画面が開�
 
 `/mcp` へのリクエストのたびに、bot でもう一度参加を確認します。結果は KV に `membershipCacheTtlSeconds` 秒 (既定は 300 秒) 保持するので、サーバーを抜けたユーザーは遅くともその時間が過ぎると使えなくなります。
 
-Discord への操作はすべて bot のトークンで行います。メッセージを送ると、送信者は bot になります。操作できるのは `DISCORD_GUILD_ID` のサーバーだけです。ツールの呼び出しはユーザー ID とツール名を Workers Logs に記録します。
+Discord への操作はすべて bot のトークンで行います。メッセージを送ると、送信者は bot になります。操作できるのは `DISCORD_GUILD_ID` のサーバーだけです。ツールの `guild_id` 引数は `tools/list` に出さず、呼び出しのたびに `DISCORD_GUILD_ID` を入れます。AI がサーバー ID を知らなくても使えます。ツールの呼び出しはユーザー ID とツール名を Workers Logs に記録します。
 
 ## 公開するツール
 

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   checkToolCall,
-  filterToolsListResponse,
   parseRequestBody,
+  rewriteToolsListResponse,
   transformJsonText,
   transformSseData,
+  withFixedArguments,
 } from './tool-policy'
 
 const allowedTools = new Set(['discord_get_message'])
+const fixedArguments = { guild_id: '100000000000000000' }
 
 const message = (body: unknown) => {
   const parsed = parseRequestBody(JSON.stringify(body))
@@ -38,24 +40,60 @@ describe('parseRequestBody', () => {
   })
 })
 
+describe('withFixedArguments', () => {
+  it('AI が渡した guild_id もサーバーの値で上書きする', () => {
+    const call = message({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'discord_get_message', arguments: { guild_id: '1', message_id: '2' } },
+    })
+    expect(withFixedArguments(call, fixedArguments)).toMatchObject({
+      params: { arguments: { guild_id: '100000000000000000', message_id: '2' } },
+    })
+  })
+})
+
 describe('tools/list の応答', () => {
   const response = {
     jsonrpc: '2.0',
     id: 1,
-    result: { tools: [{ name: 'discord_get_message' }, { name: 'discord_ban_member' }] },
+    result: {
+      tools: [
+        {
+          name: 'discord_get_message',
+          inputSchema: {
+            type: 'object',
+            properties: { guild_id: { type: 'string' }, message_id: { type: 'string' } },
+            required: ['guild_id', 'message_id'],
+          },
+        },
+        { name: 'discord_ban_member' },
+      ],
+    },
   }
-  const filter = (json: string) =>
-    transformJsonText(json, (value) => filterToolsListResponse(value, allowedTools))
+  const expectedTools = [
+    {
+      name: 'discord_get_message',
+      inputSchema: {
+        type: 'object',
+        properties: { message_id: { type: 'string' } },
+        required: ['message_id'],
+      },
+    },
+  ]
+  const rewrite = (json: string) =>
+    transformJsonText(json, (value) =>
+      rewriteToolsListResponse(value, allowedTools, fixedArguments),
+    )
 
-  it('JSON の応答から許可リストにないツールを除く', () => {
-    expect(JSON.parse(filter(JSON.stringify(response))).result.tools).toEqual([
-      { name: 'discord_get_message' },
-    ])
+  it('許可リストにないツールと固定した引数を除く', () => {
+    expect(JSON.parse(rewrite(JSON.stringify(response))).result.tools).toEqual(expectedTools)
   })
 
   it('SSE の応答でも除く', () => {
     const stream = `event: message\ndata: ${JSON.stringify(response)}\n\n`
-    const data = transformSseData(stream, filter).split('\n')[1]?.slice('data: '.length)
-    expect(JSON.parse(data ?? '').result.tools).toEqual([{ name: 'discord_get_message' }])
+    const data = transformSseData(stream, rewrite).split('\n')[1]?.slice('data: '.length)
+    expect(JSON.parse(data ?? '').result.tools).toEqual(expectedTools)
   })
 })
