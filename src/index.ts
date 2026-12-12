@@ -9,6 +9,11 @@ import { parseSettings } from './settings'
 
 const MCP_PATH = '/mcp'
 
+// 既定の 1 時間だと、つないだクライアントが毎時リフレッシュし、そのたびに KV に 2 回書く。
+// KV の書き込みは無料プランで 1 日 1,000 回までで、アカウントの中の Worker で共有するので伸ばす。
+// ギルドへの参加はリクエストごとに確かめるので、伸ばしても抜けたメンバーは使えなくなる。
+const ACCESS_TOKEN_TTL_SECONDS = 24 * 60 * 60
+
 const createRandomToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
     byte.toString(16).padStart(2, '0'),
@@ -61,6 +66,7 @@ const createWorker = (env: Env) => {
       tokenEndpoint: '/token',
       clientRegistrationEndpoint: '/register',
       clientIdMetadataDocumentEnabled: true,
+      accessTokenTTL: ACCESS_TOKEN_TTL_SECONDS,
       resourceMetadata: { resource: `${origin}${MCP_PATH}`, authorization_servers: [origin] },
     })
     providers.set(origin, provider)
